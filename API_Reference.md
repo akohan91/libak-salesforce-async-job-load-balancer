@@ -1,6 +1,12 @@
+<div align="center">
+
 # API Reference
 
-Complete technical reference for all public classes, interfaces, methods, and constants in the Async Job Load Balancer Framework.
+**Technical reference for the public classes, interfaces, constants, and objects of the Async Job Load Balancer Framework.**
+
+[← Back to README](README.md) · [Developer Guide](Developer_Guide.md) · [Report an Issue](https://github.com/akohan91/libak-salesforce-async-job-load-balancer/issues)
+
+</div>
 
 ---
 
@@ -12,7 +18,7 @@ Complete technical reference for all public classes, interfaces, methods, and co
   - [AsyncJobEventConstants](#asyncjobeventconstants)
 - [Interfaces](#interfaces)
   - [IAsyncJobExecutor](#iasyncjobexecutor)
-  - [IAsyncJobEventHandler](#iasyncsjobeventhandler)
+  - [IAsyncJobEventHandler](#iasyncjobeventhandler)
 - [Core Classes](#core-classes)
   - [AsyncJob](#asyncjob)
   - [BatchableJob](#batchablejob)
@@ -32,20 +38,22 @@ Complete technical reference for all public classes, interfaces, methods, and co
 - [Utility Classes](#utility-classes)
   - [AsyncJobRequestSelector](#asyncjobrequestselector)
   - [AsyncJobRequestDistributor](#asyncjobrequestdistributor)
+- [Triggers](#triggers)
 - [Custom Objects](#custom-objects)
   - [AsyncJobRequest__c](#asyncjobrequest__c)
   - [AsyncJob__e](#asyncjob__e)
+- [Extension Examples](#extension-examples)
 
 ---
 
 ## Overview
 
-This API reference provides detailed documentation for all public APIs in the framework. Use this reference when:
+Use this reference when you:
 
-- Extending the framework with custom implementations
-- Understanding method signatures and parameters
-- Implementing custom event handlers or executors
-- Troubleshooting integration issues
+- Extend the framework with custom implementations
+- Need exact method signatures and parameters
+- Implement custom event handlers or executors
+- Troubleshoot integration issues
 
 ---
 
@@ -53,101 +61,73 @@ This API reference provides detailed documentation for all public APIs in the fr
 
 ### AsyncJobRequestConstants
 
+`public with sharing class`
+
 Constants related to async job requests.
 
-#### ERROR_TMPL
+| Constant | Type | Value |
+|---|---|---|
+| `ERROR_TMPL` | `String` | `'\rError Message:\r{0}\rStack Trace:\r{1}'` |
 
-```apex
-public static final String ERROR_TMPL = '\rError Message:\r{0}\rStack Trace:\r{1}'
-```
+`ERROR_TMPL` formats error messages: `{0}` is the exception message and `{1}` is the stack trace.
 
-Template string for formatting error messages with message and stack trace.
-
-#### JobStatus (Enum)
-
-```apex
-public enum JobStatus {
-    Waiting,
-    Pending,
-    Processing,
-    Completed,
-    Failed
-}
-```
+#### `enum JobStatus`
 
 Status values for async job requests:
 
-- `Waiting` - Job request created, waiting to be picked up
-- `Pending` - Job enqueued in Salesforce queue
-- `Processing` - Job currently executing
-- `Completed` - Job finished successfully
-- `Failed` - Job encountered an error
+| Value | Description |
+|---|---|
+| `Waiting` | Request created, waiting to be picked up (picklist default) |
+| `Pending` | Job enqueued in Salesforce |
+| `Processing` | Job currently executing |
+| `Completed` | Job finished successfully |
+| `Failed` | Job encountered an error |
 
-#### RecordTypeName (Enum)
+#### `enum RecordTypeName`
 
-```apex
-public enum RecordTypeName {
-    Batchable,
-    Queueable
-}
-```
+Developer names of the `AsyncJobRequest__c` record types:
 
-Record type names for job requests:
+| Value | Description |
+|---|---|
+| `Batchable` | For Batch Apex jobs |
+| `Queueable` | For Queueable Apex jobs |
 
-- `Batchable` - For batch apex jobs
-- `Queueable` - For queueable apex jobs
+#### `public static RecordType recordType`
 
-#### recordType
+Lazily initialized singleton of the inner class `AsyncJobRequestConstants.RecordType`, which exposes the record type Ids:
 
-```apex
-public static RecordType recordType
-```
+| Property | Type | Description |
+|---|---|---|
+| `BatchableId` | `Id` | Record type Id for Batchable jobs (`null` if the record type is missing) |
+| `QueueableId` | `Id` | Record type Id for Queueable jobs (`null` if the record type is missing) |
 
-Singleton instance providing access to record type IDs.
-
-##### RecordType.BatchableId
-
-```apex
-public Id BatchableId { get; private set; }
-```
-
-Record Type ID for Batchable jobs.
-
-##### RecordType.QueueableId
-
-```apex
-public Id QueueableId { get; private set; }
-```
-
-Record Type ID for Queueable jobs.
+Both properties are `{ get; private set; }`.
 
 ---
 
 ### AsyncJobEventConstants
 
+`public with sharing class`
+
 Constants for async job events.
 
-#### Action (Enum)
-
-```apex
-public enum Action {
-    ADD_ERROR,
-    QUEUE_JOB,
-    CHANGE_STATUS
-}
-```
+#### `enum Action`
 
 Platform Event action types:
 
-- `ADD_ERROR` - Log error message to job request
-- `QUEUE_JOB` - Trigger job execution
-- `CHANGE_STATUS` - Update job status
+| Value | Description |
+|---|---|
+| `ADD_ERROR` | Append an error message to a job request |
+| `QUEUE_JOB` | Start the next waiting job of a given type |
+| `CHANGE_STATUS` | Update a job request's status |
 
 ---
 
 ## Interfaces
 
 ### IAsyncJobExecutor
+
+`public interface`
 
 Interface for job executor implementations.
 
@@ -157,19 +137,13 @@ public interface IAsyncJobExecutor {
 }
 ```
 
-#### executeJob()
+#### `void executeJob()`
 
-Execute a job from the queue.
+Picks the next job from the queue and starts it.
 
-- Parameters: None
-- Returns: void
-- Implementation: Should retrieve next job from queue and execute it
+- **Returns:** `void`
 
-**When to Implement:**
-
-Implement this interface to create custom job executors for new job types.
-
-**Example:**
+Implement this interface to create executors for new job types:
 
 ```apex
 public class CustomJobExecutor implements IAsyncJobExecutor {
@@ -183,6 +157,8 @@ public class CustomJobExecutor implements IAsyncJobExecutor {
 
 ### IAsyncJobEventHandler
 
+`public interface`
+
 Interface for event handler implementations.
 
 ```apex
@@ -191,19 +167,17 @@ public interface IAsyncJobEventHandler {
 }
 ```
 
-#### handleEvent(AsyncJob__e event)
+#### `void handleEvent(AsyncJob__e event)`
 
-Handle a platform event.
+Handles a platform event.
 
-- Parameters:
-  - `event` (AsyncJob__e): The platform event to process
-- Returns: void
+| Parameter | Type | Description |
+|---|---|---|
+| `event` | `AsyncJob__e` | The platform event to process |
 
-**When to Implement:**
+- **Returns:** `void`
 
-Implement this interface to create custom handlers for new event action types.
-
-**Example:**
+Implement this interface to create handlers for new event action types:
 
 ```apex
 public class CustomEventHandler implements IAsyncJobEventHandler {
@@ -219,140 +193,114 @@ public class CustomEventHandler implements IAsyncJobEventHandler {
 
 ### AsyncJob
 
-Base class for all async jobs providing common functionality.
+`public with sharing virtual class`
 
-```apex
-public with sharing virtual class AsyncJob
-```
+Base class for all async jobs. Holds the payload and builds lifecycle events.
 
 #### Properties
 
-##### jobPayload
+| Property | Type | Description |
+|---|---|---|
+| `jobPayload` | `protected String` | The payload string with job parameters (typically JSON). Set by `withPayload()`. |
 
-```apex
-protected String jobPayload
-```
+#### `public AsyncJob withPayload(String payload)`
 
-The payload string containing job parameters (typically JSON).
+Sets the job payload. The processors call it with `AsyncJobRequest__c.Payload__c` before starting your job.
 
-#### Methods
+| Parameter | Type | Description |
+|---|---|---|
+| `payload` | `String` | JSON string or other serialized parameters |
 
-##### withPayload(String payload)
+- **Returns:** `AsyncJob`, the current instance for method chaining
 
-```apex
-public AsyncJob withPayload(String payload)
-```
-
-Set the job payload.
-
-- Parameters:
-  - `payload` (String): JSON string or other serialized parameters
-- Returns: (AsyncJob) Current instance for method chaining
-
-**Usage:**
+> [!NOTE]
+> The return type is `AsyncJob`, not your subclass. Cast the result if you chain subclass methods.
 
 ```apex
 MyBatchJob job = new MyBatchJob();
 job.withPayload('{"recordTypeName": "PersonAccount"}');
 ```
 
-##### createJobErrorEvent(Exception exc, Id asyncJobId)
+#### `public AsyncJob__e createJobErrorEvent(Exception exc, Id asyncJobId)`
 
-```apex
-public AsyncJob__e createJobErrorEvent(Exception exc, Id asyncJobId)
-```
+Creates an `ADD_ERROR` event whose payload is the exception message and stack trace, formatted with `ERROR_TMPL`.
 
-Create a platform event for job errors.
+| Parameter | Type | Description |
+|---|---|---|
+| `exc` | `Exception` | The exception that occurred |
+| `asyncJobId` | `Id` | The `AsyncApexJob` Id |
 
-- Parameters:
-  - `exc` (Exception): The exception that occurred
-  - `asyncJobId` (Id): The Salesforce Async Apex Job ID
-- Returns: (AsyncJob__e) Platform event ready to publish
+- **Returns:** `AsyncJob__e`, ready to publish
 
-**Usage:**
-
-Typically called automatically by framework, but can be used manually:
+The framework calls it for you, but you can use it in your own job:
 
 ```apex
 try {
     // risky operation
 } catch (Exception e) {
-    EventBus.publish(createJobErrorEvent(e, jobId));
+    EventBus.publish(this.createJobErrorEvent(e, bc.getJobId()));
 }
 ```
 
-##### createJobChangeStatusEvent(AsyncJobRequestConstants.JobStatus newStatus, Id asyncJobId)
+#### `public AsyncJob__e createJobChangeStatusEvent(AsyncJobRequestConstants.JobStatus newStatus, Id asyncJobId)`
 
-```apex
-public AsyncJob__e createJobChangeStatusEvent(AsyncJobRequestConstants.JobStatus newStatus, Id asyncJobId)
-```
+Creates a `CHANGE_STATUS` event whose payload is a serialized `ChangeStatusPayload` stamped with `Datetime.now()`.
 
-Create a platform event for status changes.
+| Parameter | Type | Description |
+|---|---|---|
+| `newStatus` | `AsyncJobRequestConstants.JobStatus` | The new status |
+| `asyncJobId` | `Id` | The `AsyncApexJob` Id |
 
-- Parameters:
-  - `newStatus` (AsyncJobRequestConstants.JobStatus): The new status
-  - `asyncJobId` (Id): The Salesforce Async Apex Job ID
-- Returns: (AsyncJob__e) Platform event ready to publish
+- **Returns:** `AsyncJob__e`, ready to publish
 
-#### Inner Classes
+#### `AsyncJob.ChangeStatusPayload`
 
-##### ChangeStatusPayload
-
-```apex
-public class ChangeStatusPayload {
-    public AsyncJobRequestConstants.JobStatus status {get; private set;}
-    public Datetime changedDatetime {get; private set;}
-}
-```
+`public class` (inner)
 
 Wrapper for status change information.
 
-###### Constructor
+| Property | Type | Description |
+|---|---|---|
+| `status` | `AsyncJobRequestConstants.JobStatus` | The new status (`{ get; private set; }`) |
+| `changedDatetime` | `Datetime` | When the status changed (`{ get; private set; }`) |
 
-```apex
-public ChangeStatusPayload(AsyncJobRequestConstants.JobStatus status, Datetime changedDatetime)
-```
+##### `public ChangeStatusPayload(AsyncJobRequestConstants.JobStatus status, Datetime changedDatetime)`
 
-- Parameters:
-  - `status` (AsyncJobRequestConstants.JobStatus): The new status
-  - `changedDatetime` (Datetime): When the status changed
+| Parameter | Type | Description |
+|---|---|---|
+| `status` | `AsyncJobRequestConstants.JobStatus` | The new status |
+| `changedDatetime` | `Datetime` | When the status changed |
 
-###### json()
+##### `public String json()`
 
-```apex
-public String json()
-```
+Serializes the payload to JSON.
 
-Serialize payload to JSON string.
-
-- Returns: (String) JSON representation
+- **Returns:** `String`, the JSON representation
 
 ---
 
 ### BatchableJob
 
-Abstract base class for batch apex jobs with automatic lifecycle management.
+`public with sharing abstract class` · extends `AsyncJob` · implements `Database.Batchable<SObject>`, `Database.Stateful`, `Database.AllowsCallouts`
 
-```apex
-public with sharing abstract class BatchableJob extends AsyncJob 
-    implements Database.Batchable<SObject>, Database.Stateful, Database.AllowsCallouts
-```
+Abstract base class for Batch Apex jobs with automatic lifecycle management.
 
-#### Abstract Methods
+| Feature | Description |
+|---|---|
+| `Database.Stateful` | Instance variables persist across batch executions |
+| `Database.AllowsCallouts` | Jobs can make HTTP callouts |
+| Automatic error handling | Exceptions are logged to the job request |
+| Status tracking | Status events are published automatically |
 
-##### doStart(Database.BatchableContext batchContext)
+#### `abstract protected Database.QueryLocator doStart(Database.BatchableContext batchContext)`
 
-```apex
-abstract protected Database.QueryLocator doStart(Database.BatchableContext batchContext)
-```
+Defines the query for the records to process.
 
-Define the query for records to process.
+| Parameter | Type | Description |
+|---|---|---|
+| `batchContext` | `Database.BatchableContext` | Batch context provided by Salesforce |
 
-- Parameters:
-  - `batchContext` (Database.BatchableContext): Batch context provided by Salesforce
-- Returns: (Database.QueryLocator) Query locator for batch processing
-
-**Implementation Required:**
+- **Returns:** `Database.QueryLocator` for batch processing
 
 ```apex
 protected override Database.QueryLocator doStart(Database.BatchableContext bc) {
@@ -360,20 +308,16 @@ protected override Database.QueryLocator doStart(Database.BatchableContext bc) {
 }
 ```
 
-##### doExecute(Database.BatchableContext batchContext, List\<SObject\> scope)
+#### `abstract protected void doExecute(Database.BatchableContext batchContext, List<SObject> scope)`
 
-```apex
-abstract protected void doExecute(Database.BatchableContext batchContext, List<SObject> scope)
-```
+Processes each batch of records.
 
-Process each batch of records.
+| Parameter | Type | Description |
+|---|---|---|
+| `batchContext` | `Database.BatchableContext` | Batch context provided by Salesforce |
+| `scope` | `List<SObject>` | Records in the current batch |
 
-- Parameters:
-  - `batchContext` (Database.BatchableContext): Batch context provided by Salesforce
-  - `scope` (List\<SObject\>): Records in current batch
-- Returns: void
-
-**Implementation Required:**
+- **Returns:** `void`
 
 ```apex
 protected override void doExecute(Database.BatchableContext bc, List<SObject> scope) {
@@ -381,19 +325,15 @@ protected override void doExecute(Database.BatchableContext bc, List<SObject> sc
 }
 ```
 
-##### doFinish(Database.BatchableContext batchContext)
+#### `abstract protected void doFinish(Database.BatchableContext batchContext)`
 
-```apex
-abstract protected void doFinish(Database.BatchableContext batchContext)
-```
+Runs post-processing logic after all batches complete. It's abstract, so you must implement it, even with an empty body.
 
-Execute post-processing logic after all batches complete.
+| Parameter | Type | Description |
+|---|---|---|
+| `batchContext` | `Database.BatchableContext` | Batch context provided by Salesforce |
 
-- Parameters:
-  - `batchContext` (Database.BatchableContext): Batch context provided by Salesforce
-- Returns: void
-
-**Implementation Required:**
+- **Returns:** `void`
 
 ```apex
 protected override void doFinish(Database.BatchableContext bc) {
@@ -401,76 +341,59 @@ protected override void doFinish(Database.BatchableContext bc) {
 }
 ```
 
-#### Implemented Methods
+#### `public Database.QueryLocator start(Database.BatchableContext batchContext)`
 
-##### start(Database.BatchableContext batchContext)
+`Database.Batchable` implementation. Publishes the `Processing` status, then delegates to `doStart()`.
 
-```apex
-public Database.QueryLocator start(Database.BatchableContext batchContext)
-```
+- **Returns:** the `Database.QueryLocator` from `doStart()`
+- **Throws:** rethrows any exception from `doStart()` after publishing an `ADD_ERROR` event and the `Failed` status
 
-Standard batch interface method - delegates to `doStart()` with automatic status event publishing.
+#### `public void execute(Database.BatchableContext batchContext, List<SObject> scope)`
 
-- Publishes `Processing` status event before calling `doStart()`
-- Publishes `Failed` status and error event if exception occurs
-- Should not be overridden
+`Database.Batchable` implementation. Delegates to `doExecute()`.
 
-##### execute(Database.BatchableContext batchContext, List\<SObject\> scope)
+- **Throws:** rethrows any exception from `doExecute()` after publishing an `ADD_ERROR` event
 
-```apex
-public void execute(Database.BatchableContext batchContext, List<SObject> scope)
-```
+> [!WARNING]
+> `execute()` doesn't publish the `Failed` status. Salesforce continues with the remaining batches and `finish()`, so the request ends as `Completed` with the error recorded in `ErrorMessage__c`.
 
-Standard batch interface method - delegates to `doExecute()` with automatic error handling.
+#### `public void finish(Database.BatchableContext batchContext)`
 
-- Publishes error event if exception occurs
-- Should not be overridden
+`Database.Batchable` implementation. Delegates to `doFinish()`, then publishes the `Completed` status.
 
-##### finish(Database.BatchableContext batchContext)
+- **Throws:** rethrows any exception from `doFinish()` after publishing an `ADD_ERROR` event and the `Failed` status
 
-```apex
-public void finish(Database.BatchableContext batchContext)
-```
+`start()`, `execute()`, and `finish()` aren't virtual, so subclasses can't override them.
 
-Standard batch interface method - delegates to `doFinish()` with automatic status event publishing.
+#### `BatchableJob.BatchJobException`
 
-- Publishes `Completed` status event after successful finish
-- Publishes `Failed` status and error event if exception occurs
-- Should not be overridden
+`public class` (inner) · extends `Exception`
 
-#### Features
-
-- **Database.Stateful**: Instance variables persist across batch executions
-- **Database.AllowsCallouts**: Can make HTTP callouts
-- **Automatic Error Handling**: Exceptions are captured and logged automatically
-- **Status Tracking**: Job status updates published automatically
+Custom exception type available to batch jobs.
 
 ---
 
 ### QueueableJob
 
-Abstract base class for queueable apex jobs with automatic lifecycle management.
+`public with sharing abstract class` · extends `AsyncJob` · implements `Queueable`, `Finalizer`, `Database.AllowsCallouts`
 
-```apex
-public with sharing abstract class QueueableJob extends AsyncJob 
-    implements Queueable, Finalizer, Database.AllowsCallouts
-```
+Abstract base class for Queueable Apex jobs with automatic lifecycle management.
 
-#### Abstract Methods
+| Feature | Description |
+|---|---|
+| Finalizer pattern | Captures errors even for unhandled exceptions |
+| `Database.AllowsCallouts` | Jobs can make HTTP callouts |
+| Status tracking | Status events are published automatically |
 
-##### doExecute(QueueableContext context)
+#### `abstract protected void doExecute(QueueableContext context)`
 
-```apex
-abstract protected void doExecute(QueueableContext context)
-```
+Runs the queueable job logic.
 
-Execute queueable job logic.
+| Parameter | Type | Description |
+|---|---|---|
+| `context` | `QueueableContext` | Queueable context provided by Salesforce |
 
-- Parameters:
-  - `context` (QueueableContext): Queueable context provided by Salesforce
-- Returns: void
-
-**Implementation Required:**
+- **Returns:** `void`
 
 ```apex
 protected override void doExecute(QueueableContext context) {
@@ -478,150 +401,99 @@ protected override void doExecute(QueueableContext context) {
 }
 ```
 
-#### Implemented Methods
+#### `public void execute(QueueableContext context)`
 
-##### execute(QueueableContext context)
+`Queueable` implementation. Attaches the finalizer, publishes the `Processing` status, then calls `doExecute()`.
 
-```apex
-public void execute(QueueableContext context)
-```
+#### `public void execute(System.FinalizerContext context)`
 
-Standard queueable interface method - delegates to `doExecute()` with automatic status management.
+`Finalizer` implementation.
 
-- Attaches finalizer for error handling
-- Publishes `Processing` status event before calling `doExecute()`
-- Should not be overridden
+- On `UNHANDLED_EXCEPTION`: publishes an `ADD_ERROR` event and the `Failed` status
+- Otherwise: publishes the `Completed` status
 
-##### execute(System.FinalizerContext context)
+Neither `execute()` method is virtual, so subclasses can't override them.
 
-```apex
-public void execute(System.FinalizerContext context)
-```
+#### `virtual protected void attachFinalizer()`
 
-Finalizer implementation for automatic error handling.
+Attaches this instance as the job's finalizer with `System.attachFinalizer()`.
 
-- Publishes `Failed` status and error event if unhandled exception occurs
-- Publishes `Completed` status event on successful completion
-- Should not be overridden
-
-##### attachFinalizer()
-
-```apex
-virtual protected void attachFinalizer()
-```
-
-Attach the finalizer to the job.
-
-- Can be overridden for testing purposes
-- Should not be overridden in production code
-
-#### Features
-
-- **Finalizer Pattern**: Automatic error capture even for unhandled exceptions
-- **Database.AllowsCallouts**: Can make HTTP callouts
-- **Automatic Status Tracking**: Job status updates published automatically
+- Exists so unit tests can override it
+- Don't override it in production code
 
 ---
 
 ### AsyncJobRequest
 
-Wrapper class for `AsyncJobRequest__c` records with fluent API.
+`public with sharing class`
 
-```apex
-public with sharing class AsyncJobRequest
-```
+Wrapper for `AsyncJobRequest__c` records with a fluent API.
 
-#### Constructor
+#### `public AsyncJobRequest(AsyncJobRequest__c jobRequestRecord)`
 
-```apex
-public AsyncJobRequest(AsyncJobRequest__c jobRequestRecord)
-```
+Creates a wrapper for a job request record.
 
-Create wrapper for a job request record.
+| Parameter | Type | Description |
+|---|---|---|
+| `jobRequestRecord` | `AsyncJobRequest__c` | The record to wrap |
 
-- Parameters:
-  - `jobRequestRecord` (AsyncJobRequest__c): The record to wrap
-  
-#### Methods
+#### `public AsyncJobRequest__c record()`
 
-##### record()
+- **Returns:** `AsyncJobRequest__c`, the wrapped record
 
-```apex
-public AsyncJobRequest__c record()
-```
+#### `public AsyncJobRequest setJobId(Id jobId)`
 
-Get the wrapped record.
+Sets `JobId__c`.
 
-- Returns: (AsyncJobRequest__c) The wrapped job request record
+| Parameter | Type | Description |
+|---|---|---|
+| `jobId` | `Id` | The `AsyncApexJob` Id |
 
-##### setJobId(Id jobId)
+- **Returns:** `AsyncJobRequest`, the current instance for method chaining
 
-```apex
-public AsyncJobRequest setJobId(Id jobId)
-```
+#### `public AsyncJobRequest setJobStatus(AsyncJob.ChangeStatusPayload statusPayload)`
 
-Set the Salesforce Async Apex Job ID.
+Sets `JobStatus__c` and the timestamp field that matches the status.
 
-- Parameters:
-  - `jobId` (Id): The async apex job ID
-- Returns: (AsyncJobRequest) Current instance for method chaining
+| Parameter | Type | Description |
+|---|---|---|
+| `statusPayload` | `AsyncJob.ChangeStatusPayload` | Status change information |
 
-##### setJobStatus(AsyncJob.ChangeStatusPayload statusPayload)
+- **Returns:** `AsyncJobRequest`, the current instance for method chaining
 
-```apex
-public AsyncJobRequest setJobStatus(AsyncJob.ChangeStatusPayload statusPayload)
-```
+| Status | Timestamp field set to `changedDatetime` |
+|---|---|
+| `Pending` | `RequestedTime__c` |
+| `Processing` | `ProcessedTime__c` |
+| `Completed` | `FinishedTime__c` |
+| `Waiting`, `Failed` | none |
 
-Update job status and related timestamp fields.
+#### `public AsyncJobRequest addErrorMessage(Exception exc)`
 
-- Parameters:
-  - `statusPayload` (AsyncJob.ChangeStatusPayload): Status change information
-- Returns: (AsyncJobRequest) Current instance for method chaining
-- Side Effects: Updates `JobStatus__c` and appropriate timestamp field based on status
+Formats the exception's message and stack trace with `ERROR_TMPL` and appends it to `ErrorMessage__c`.
 
-**Status Field Mapping:**
+| Parameter | Type | Description |
+|---|---|---|
+| `exc` | `Exception` | The exception that occurred |
 
-- `Pending` → Sets `RequestedTime__c`
-- `Processing` → Sets `ProcessedTime__c`
-- `Completed` → Sets `FinishedTime__c`
+- **Returns:** `AsyncJobRequest`, the current instance for method chaining
 
-##### addErrorMessage(Exception exc)
+#### `public AsyncJobRequest addErrorMessage(String errorMessage)`
 
-```apex
-public AsyncJobRequest addErrorMessage(Exception exc)
-```
+Appends a message to `ErrorMessage__c`, or sets it if the field is empty.
 
-Add error message from exception.
+| Parameter | Type | Description |
+|---|---|---|
+| `errorMessage` | `String` | The error message to add |
 
-- Parameters:
-  - `exc` (Exception): The exception that occurred
-- Returns: (AsyncJobRequest) Current instance for method chaining
+- **Returns:** `AsyncJobRequest`, the current instance for method chaining
 
-##### addErrorMessage(String errorMessage)
+#### `public AsyncJobRequest updateRecord()`
 
-```apex
-public AsyncJobRequest addErrorMessage(String errorMessage)
-```
+Saves the wrapped record with `update`.
 
-Add custom error message.
-
-- Parameters:
-  - `errorMessage` (String): The error message to add
-- Returns: (AsyncJobRequest) Current instance for method chaining
-- Side Effects: Appends to existing `ErrorMessage__c` field
-
-##### updateRecord()
-
-```apex
-public AsyncJobRequest updateRecord()
-```
-
-Persist changes to the database.
-
-- Returns: (AsyncJobRequest) Current instance for method chaining
-- Throws: DML exceptions if update fails
-
-**Usage Example:**
+- **Returns:** `AsyncJobRequest`, the current instance for method chaining
+- **Throws:** `DmlException` if the update fails
 
 ```apex
 AsyncJobRequest jobRequest = new AsyncJobRequest(jobRequestRecord);
@@ -636,150 +508,92 @@ jobRequest.setJobId(jobId)
 
 ### AsyncJobEventService
 
-Central service for routing platform events to appropriate handlers.
+`public with sharing class`
 
-```apex
-public with sharing class AsyncJobEventService
-```
+Routes platform events to the handler for their action.
 
-#### Properties
+| Property | Type | Description |
+|---|---|---|
+| `instance` | `public static AsyncJobEventService` | Lazily initialized singleton |
 
-##### instance
+#### `public void handleEvent(AsyncJob__e event)`
 
-```apex
-public static AsyncJobEventService instance
-```
+Routes an event to its handler based on `Action__c`.
 
-Singleton instance of the service.
+| Parameter | Type | Description |
+|---|---|---|
+| `event` | `AsyncJob__e` | The platform event to handle |
 
-#### Methods
+- **Returns:** `void`
 
-##### handleEvent(AsyncJob__e event)
+| Action | Handler |
+|---|---|
+| `ADD_ERROR` | `ErrorJobEventHandler` |
+| `CHANGE_STATUS` | `ChangeStatusJobEventHandler` |
+| `QUEUE_JOB` | `QueueJobEventHandler` |
 
-```apex
-public void handleEvent(AsyncJob__e event)
-```
+#### `@TestVisible private void setEventHandler(AsyncJobEventConstants.Action action, IAsyncJobEventHandler handler)`
 
-Route event to appropriate handler based on action.
+Replaces the handler for an action. Test use only.
 
-- Parameters:
-  - `event` (AsyncJob__e): The platform event to handle
-- Returns: void
+| Parameter | Type | Description |
+|---|---|---|
+| `action` | `AsyncJobEventConstants.Action` | The action type |
+| `handler` | `IAsyncJobEventHandler` | The handler to use |
 
-**Event Routing:**
-
-- `ADD_ERROR` → `ErrorJobEventHandler`
-- `CHANGE_STATUS` → `ChangeStatusJobEventHandler`
-- `QUEUE_JOB` → `QueueJobEventHandler`
-
-##### setEventHandler(AsyncJobEventConstants.Action action, IAsyncJobEventHandler handler)
-
-```apex
-@TestVisible
-private void setEventHandler(AsyncJobEventConstants.Action action, IAsyncJobEventHandler handler)
-```
-
-Override event handler for testing.
-
-- Parameters:
-  - `action` (AsyncJobEventConstants.Action): The action type
-  - `handler` (IAsyncJobEventHandler): Custom handler implementation
-- Returns: void
-- Visibility: TestVisible only
+- **Returns:** `void`
 
 ---
 
 ### AsyncJobRequestService
 
-Service for managing async job request operations.
+`public class`
 
-```apex
-public class AsyncJobRequestService
-```
+Publishes `QUEUE_JOB` events for new job requests. Called by `AsyncJobRequestTrigger`.
 
-#### Properties
+| Property | Type | Description |
+|---|---|---|
+| `instance` | `@TestVisible public static AsyncJobRequestService` | Lazily initialized singleton (`private set`) |
 
-##### instance
+#### `public List<Database.SaveResult> publishQueueJobEvents(List<AsyncJobRequest__c> asyncJobRequests)`
 
-```apex
-public static AsyncJobRequestService instance
-```
+Publishes one `QUEUE_JOB` event per job request, with `JobRequestTypeId__c` set to the request's record type Id.
 
-Singleton instance of the service.
+| Parameter | Type | Description |
+|---|---|---|
+| `asyncJobRequests` | `List<AsyncJobRequest__c>` | Job requests to process |
 
-#### Methods
+- **Returns:** `List<Database.SaveResult>` from `EventBus.publish`, or an empty list when the input is empty or bypass is on
 
-##### publishQueueJobEvents(List\<AsyncJobRequest__c\> asyncJobRequests)
+#### `@TestVisible private AsyncJobRequestService setBypass()`
 
-```apex
-public List<Database.SaveResult> publishQueueJobEvents(List<AsyncJobRequest__c> asyncJobRequests)
-```
+Turns on bypass mode, which skips event publishing. Test use only.
 
-Publish queue job events for new job requests.
+- **Returns:** `AsyncJobRequestService`, the current instance
 
-- Parameters:
-  - `asyncJobRequests` (List\<AsyncJobRequest__c\>): Job requests to process
-- Returns: (List\<Database.SaveResult\>) Results of event publishing
-- Side Effects: Publishes `QUEUE_JOB` events for each new job request
+#### `@TestVisible private AsyncJobRequestService unsetBypass()`
 
-##### setBypass()
+Turns off bypass mode. Test use only.
 
-```apex
-@TestVisible
-private AsyncJobRequestService setBypass()
-```
-
-Enable bypass mode to skip event publishing.
-
-- Returns: (AsyncJobRequestService) Current instance
-- Visibility: TestVisible only
-
-##### unsetBypass()
-
-```apex
-@TestVisible
-private AsyncJobRequestService unsetBypass()
-```
-
-Disable bypass mode.
-
-- Returns: (AsyncJobRequestService) Current instance
-- Visibility: TestVisible only
+- **Returns:** `AsyncJobRequestService`, the current instance
 
 ---
 
 ### BatchableFlexQueueService
 
-Service for managing batch apex flex queue capacity.
+`public with sharing class`
 
-```apex
-public with sharing class BatchableFlexQueueService
-```
+Checks the Apex flex queue capacity.
 
-#### Properties
+| Property | Type | Description |
+|---|---|---|
+| `instance` | `public static BatchableFlexQueueService` | Lazily initialized singleton |
 
-##### instance
+#### `public Integer getAvailableFlexQueueSlots()`
 
-```apex
-public static BatchableFlexQueueService instance
-```
+Returns the number of free flex queue slots: 100 minus the number of `AsyncApexJob` records with `JobType = 'BatchApex'` and `Status = 'Holding'`.
 
-Singleton instance of the service.
-
-#### Methods
-
-##### getAvailableFlexQueueSlots()
-
-```apex
-public Integer getAvailableFlexQueueSlots()
-```
-
-Get the number of available flex queue slots.
-
-- Returns: (Integer) Number of available slots (0-100)
-- Logic: Calculates 100 minus the number of batch jobs in "Holding" status
-
-**Usage:**
+- **Returns:** `Integer`, from 0 to 100
 
 ```apex
 Integer availableSlots = BatchableFlexQueueService.instance.getAvailableFlexQueueSlots();
@@ -794,66 +608,42 @@ if (availableSlots > 0) {
 
 ### BatchableJobProcessor
 
-Processor for executing batch apex jobs.
+`public with sharing class` · implements `IAsyncJobExecutor`
 
-```apex
-public with sharing class BatchableJobProcessor implements IAsyncJobExecutor
-```
+Starts the next waiting batch job.
 
-#### Methods
+#### `public void executeJob()`
 
-##### executeJob()
+1. Returns if no flex queue slots are available.
+2. Gets the oldest `Waiting` batchable request; returns if there is none.
+3. Instantiates the class named in `JobName__c` and casts it to `BatchableJob`.
+4. Sets the payload from `Payload__c`.
+5. Calls `Database.executeBatch` with `BatchSize__c`.
+6. Saves the job Id and the `Pending` status.
 
-```apex
-public void executeJob()
-```
+- **Returns:** `void`
 
-Execute the next batch job in the queue.
-
-- Returns: void
-- Logic:
-  1. Check flex queue capacity
-  2. Retrieve next waiting batch job request
-  3. Instantiate job class by name
-  4. Set payload
-  5. Execute batch
-  6. Update job request status
-
-**Error Handling:**
-
-If an error occurs, updates job request status to `Failed` and logs error message.
+If an exception occurs after the request is loaded (for example, an unknown class name or a class that doesn't extend `BatchableJob`), the request is set to `Failed` and the error is appended to `ErrorMessage__c`.
 
 ---
 
 ### QueueableJobProcessor
 
-Processor for executing queueable apex jobs.
+`public with sharing class` · implements `IAsyncJobExecutor`
 
-```apex
-public with sharing class QueueableJobProcessor implements IAsyncJobExecutor
-```
+Enqueues the next waiting queueable job.
 
-#### Methods
+#### `public void executeJob()`
 
-##### executeJob()
+1. Gets the oldest `Waiting` queueable request; returns if there is none.
+2. Instantiates the class named in `JobName__c` and casts it to `QueueableJob`.
+3. Sets the payload from `Payload__c`.
+4. Calls `System.enqueueJob`.
+5. Saves the job Id and the `Pending` status.
 
-```apex
-public void executeJob()
-```
+- **Returns:** `void`
 
-Execute the next queueable job in the queue.
-
-- Returns: void
-- Logic:
-  1. Retrieve next waiting queueable job request
-  2. Instantiate job class by name
-  3. Set payload
-  4. Enqueue job
-  5. Update job request status
-
-**Error Handling:**
-
-If an error occurs, updates job request status to `Failed` and logs error message.
+Error handling works the same way as in `BatchableJobProcessor`. There is no capacity check for queueable jobs.
 
 ---
 
@@ -861,83 +651,60 @@ If an error occurs, updates job request status to `Failed` and logs error messag
 
 ### QueueJobEventHandler
 
-Handler for `QUEUE_JOB` events.
+`public with sharing class` · implements `IAsyncJobEventHandler`
 
-```apex
-public with sharing class QueueJobEventHandler implements IAsyncJobEventHandler
-```
+Handles `QUEUE_JOB` events.
 
-#### Methods
+#### `public void handleEvent(AsyncJob__e event)`
 
-##### handleEvent(AsyncJob__e event)
+Calls `executeJob()` on `BatchableJobProcessor` or `QueueableJobProcessor`, chosen by the event's `JobRequestTypeId__c`.
 
-```apex
-public void handleEvent(AsyncJob__e event)
-```
+| Parameter | Type | Description |
+|---|---|---|
+| `event` | `AsyncJob__e` | The queue job event |
 
-Handle queue job event by executing appropriate processor.
-
-- Parameters:
-  - `event` (AsyncJob__e): The queue job event
-- Returns: void
-- Logic: Routes to `BatchableJobProcessor` or `QueueableJobProcessor` based on record type
+- **Returns:** `void`
 
 ---
 
 ### ChangeStatusJobEventHandler
 
-Handler for `CHANGE_STATUS` events.
+`public with sharing class` · implements `IAsyncJobEventHandler`
 
-```apex
-public with sharing class ChangeStatusJobEventHandler implements IAsyncJobEventHandler
-```
+Handles `CHANGE_STATUS` events.
 
-#### Methods
+#### `public void handleEvent(AsyncJob__e event)`
 
-##### handleEvent(AsyncJob__e event)
+1. Gets the job request by `AsyncJobId__c`.
+2. Deserializes `Payload__c` into an `AsyncJob.ChangeStatusPayload`.
+3. Updates the status and timestamp and saves the record.
+4. If the new status is `Completed` or `Failed`, publishes a `QUEUE_JOB` event for the same record type so the next waiting job can start.
 
-```apex
-public void handleEvent(AsyncJob__e event)
-```
+| Parameter | Type | Description |
+|---|---|---|
+| `event` | `AsyncJob__e` | The status change event |
 
-Handle status change event by updating job request.
-
-- Parameters:
-  - `event` (AsyncJob__e): The status change event
-- Returns: void
-- Logic:
-  1. Retrieve job request by async job ID
-  2. Parse status payload
-  3. Update status and timestamps
-  4. Persist changes
+- **Returns:** `void`
 
 ---
 
 ### ErrorJobEventHandler
 
-Handler for `ADD_ERROR` events.
+`public with sharing class` · implements `IAsyncJobEventHandler`
 
-```apex
-public with sharing class ErrorJobEventHandler implements IAsyncJobEventHandler
-```
+Handles `ADD_ERROR` events.
 
-#### Methods
+#### `public void handleEvent(AsyncJob__e event)`
 
-##### handleEvent(AsyncJob__e event)
+1. Gets the job request by `AsyncJobId__c`.
+2. Appends `Payload__c` to `ErrorMessage__c`.
+3. Saves the record.
 
-```apex
-public void handleEvent(AsyncJob__e event)
-```
+| Parameter | Type | Description |
+|---|---|---|
+| `event` | `AsyncJob__e` | The error event |
 
-Handle error event by logging error to job request.
-
-- Parameters:
-  - `event` (AsyncJob__e): The error event
-- Returns: void
-- Logic:
-  1. Retrieve job request by async job ID
-  2. Append error message from payload
-  3. Persist changes
+- **Returns:** `void`
 
 ---
 
@@ -945,162 +712,100 @@ Handle error event by logging error to job request.
 
 ### AsyncJobRequestSelector
 
-Selector class for querying `AsyncJobRequest__c` records.
+`public with sharing class`
 
-```apex
-public with sharing class AsyncJobRequestSelector
-```
+Selector for `AsyncJobRequest__c` queries.
 
-#### Properties
+| Property | Type | Description |
+|---|---|---|
+| `instance` | `public static AsyncJobRequestSelector` | Lazily initialized singleton |
 
-##### instance
+#### `public AsyncJobRequest__c getById(Id asyncJobRequestId)`
 
-```apex
-public static AsyncJobRequestSelector instance
-```
+| Parameter | Type | Description |
+|---|---|---|
+| `asyncJobRequestId` | `Id` | The job request Id |
 
-Singleton instance of the selector.
+- **Returns:** `AsyncJobRequest__c`, the job request record
+- **Throws:** `QueryException` if no record is found
 
-#### Methods
+#### `public AsyncJobRequest__c getByJobId(Id jobId)`
 
-##### selectById(Id asyncJobRequestId)
+Gets a job request by its `AsyncApexJob` Id (`JobId__c`).
 
-```apex
-public AsyncJobRequest__c selectById(Id asyncJobRequestId)
-```
+| Parameter | Type | Description |
+|---|---|---|
+| `jobId` | `Id` | The `AsyncApexJob` Id |
 
-Query job request by ID.
+- **Returns:** `AsyncJobRequest__c`, the job request record
+- **Throws:** `QueryException` if no record is found
 
-- Parameters:
-  - `asyncJobRequestId` (Id): The job request ID
-- Returns: (AsyncJobRequest__c) The job request record
-- Throws: QueryException if record not found
+#### `public AsyncJobRequest__c getFirstBatchQueueItem()`
 
-##### selectByJobId(Id jobId)
+Gets the oldest `Waiting` request with the `Batchable` record type, ordered by `CreatedDate`.
 
-```apex
-public AsyncJobRequest__c selectByJobId(Id jobId)
-```
+- **Returns:** `AsyncJobRequest__c`, or `null` if none exist
 
-Query job request by Salesforce async apex job ID.
+#### `public AsyncJobRequest__c getFirstQueueableQueueItem()`
 
-- Parameters:
-  - `jobId` (Id): The async apex job ID
-- Returns: (AsyncJobRequest__c) The job request record
-- Throws: QueryException if record not found
+Gets the oldest `Waiting` request with the `Queueable` record type, ordered by `CreatedDate`.
 
-##### selectFirstBatchQueueItem()
+- **Returns:** `AsyncJobRequest__c`, or `null` if none exist
 
-```apex
-public AsyncJobRequest__c selectFirstBatchQueueItem()
-```
+#### `public List<AsyncJobRequest__c> getByJobStatus(String jobStatus)`
 
-Get the oldest waiting batch job request.
+| Parameter | Type | Description |
+|---|---|---|
+| `jobStatus` | `String` | The job status to filter by |
 
-- Returns: (AsyncJobRequest__c) The first batch job in queue, or null if none exist
-- Logic: Queries for `Waiting` status and `Batchable` record type, ordered by creation date
-
-##### selectFirstQueueableQueueItem()
-
-```apex
-public AsyncJobRequest__c selectFirstQueueableQueueItem()
-```
-
-Get the oldest waiting queueable job request.
-
-- Returns: (AsyncJobRequest__c) The first queueable job in queue, or null if none exist
-- Logic: Queries for `Waiting` status and `Queueable` record type, ordered by creation date
-
-##### selectByJobStatus(String jobStatus)
-
-```apex
-public List<AsyncJobRequest__c> selectByJobStatus(String jobStatus)
-```
-
-Query all job requests by status.
-
-- Parameters:
-  - `jobStatus` (String): The job status to filter by
-- Returns: (List\<AsyncJobRequest__c\>) Matching job requests, ordered by creation date
+- **Returns:** `List<AsyncJobRequest__c>`, matching requests ordered by `CreatedDate`
 
 ---
 
 ### AsyncJobRequestDistributor
 
-Utility for distributing and filtering job requests by record type.
+`public with sharing class`
 
-```apex
-public with sharing class AsyncJobRequestDistributor
-```
+Groups job requests by record type.
 
 #### Constructors
 
-##### AsyncJobRequestDistributor(List\<AsyncJobRequest__c\> newJobRequestRecords)
+| Signature | Description |
+|---|---|
+| `AsyncJobRequestDistributor(List<AsyncJobRequest__c> newJobRequestRecords)` | Distributor for new job requests |
+| `AsyncJobRequestDistributor(List<AsyncJobRequest__c> newJobRequestRecords, Map<Id, AsyncJobRequest__c> idToOldJobRequestRecord)` | Distributor with old and new values, for trigger contexts |
 
-```apex
-public AsyncJobRequestDistributor(List<AsyncJobRequest__c> newJobRequestRecords)
-```
+#### `public List<AsyncJobRequest__c> getNewAsyncJobRequests()`
 
-Create distributor for new job requests.
+- **Returns:** `List<AsyncJobRequest__c>`, all new records
 
-- Parameters:
-  - `newJobRequestRecords` (List\<AsyncJobRequest__c\>): New job request records
+#### `public List<AsyncJobRequest__c> getBatchableAsyncJobRequests()`
 
-##### AsyncJobRequestDistributor(List\<AsyncJobRequest__c\> newJobRequestRecords, Map\<Id, AsyncJobRequest__c\> idToOldJobRequestRecord)
+- **Returns:** `List<AsyncJobRequest__c>`, batchable requests only
 
-```apex
-public AsyncJobRequestDistributor(List<AsyncJobRequest__c> newJobRequestRecords, Map<Id, AsyncJobRequest__c> idToOldJobRequestRecord)
-```
+#### `public List<AsyncJobRequest__c> getQueueableAsyncJobRequests()`
 
-Create distributor with old and new values (for trigger contexts).
+- **Returns:** `List<AsyncJobRequest__c>`, queueable requests only
 
-- Parameters:
-  - `newJobRequestRecords` (List\<AsyncJobRequest__c\>): New job request records
-  - `idToOldJobRequestRecord` (Map\<Id, AsyncJobRequest__c\>): Map of old values by ID
+#### `public List<AsyncJobRequest__c> getAsyncJobRequestsByRecordTypeId(Id recordTypeId)`
 
-#### Methods
+| Parameter | Type | Description |
+|---|---|---|
+| `recordTypeId` | `Id` | The record type Id to filter by |
 
-##### getNewAsyncJobRequests()
+- **Returns:** `List<AsyncJobRequest__c>`, matching requests, or an empty list
 
-```apex
-public List<AsyncJobRequest__c> getNewAsyncJobRequests()
-```
+---
 
-Get all new job requests.
+## Triggers
 
-- Returns: (List\<AsyncJobRequest__c\>) All new records
+| Trigger | Object | Event | Action |
+|---|---|---|---|
+| `AsyncJobRequestTrigger` | `AsyncJobRequest__c` | `after insert` | `AsyncJobRequestService.instance.publishQueueJobEvents(Trigger.new)` |
+| `AsyncJobEventTrigger` | `AsyncJob__e` | `after insert` | `AsyncJobEventService.instance.handleEvent(Trigger.new.get(0))` |
 
-##### getBatchableAsyncJobRequests()
-
-```apex
-public List<AsyncJobRequest__c> getBatchableAsyncJobRequests()
-```
-
-Get only batchable job requests.
-
-- Returns: (List\<AsyncJobRequest__c\>) Batchable job requests
-
-##### getQueueableAsyncJobRequests()
-
-```apex
-public List<AsyncJobRequest__c> getQueueableAsyncJobRequests()
-```
-
-Get only queueable job requests.
-
-- Returns: (List\<AsyncJobRequest__c\>) Queueable job requests
-
-##### getAsyncJobRequestsByRecordTypeId(Id recordTypeId)
-
-```apex
-public List<AsyncJobRequest__c> getAsyncJobRequestsByRecordTypeId(Id recordTypeId)
-```
-
-Get job requests by specific record type.
-
-- Parameters:
-  - `recordTypeId` (Id): The record type ID to filter by
-- Returns: (List\<AsyncJobRequest__c\>) Matching job requests
+> [!NOTE]
+> `AsyncJobEventTrigger` handles only the first event of each trigger batch. It relies on the subscriber configuration's batch size of 1 (see [AsyncJob__e](#asyncjob__e)).
 
 ---
 
@@ -1108,45 +813,53 @@ Get job requests by specific record type.
 
 ### AsyncJobRequest__c
 
-Custom object storing async job requests.
+Custom object that stores async job requests. Record names are auto-numbered (`BJR-{000000}`).
 
 #### Fields
 
-- `JobName__c` (Text 255) - Fully qualified Apex class name to execute
-- `JobStatus__c` (Picklist) - Current status: Waiting, Pending, Processing, Completed, Failed
-- `BatchSize__c` (Number) - Batch size for batch jobs (1-2000)
-- `Payload__c` (Long Text Area 131072) - Serialized job parameters (typically JSON)
-- `JobId__c` (Text 18) - Salesforce Async Apex Job ID
-- `RequestedTime__c` (DateTime) - When job was enqueued
-- `ProcessedTime__c` (DateTime) - When job execution started
-- `FinishedTime__c` (DateTime) - When job completed or failed
-- `ErrorMessage__c` (Long Text Area 131072) - Error details if job failed
+| Field | Type | Description |
+|---|---|---|
+| `JobName__c` | Text(255), required | Name of the Apex class to run |
+| `JobStatus__c` | Picklist, required, restricted | `Waiting` (default), `Pending`, `Processing`, `Completed`, `Failed` |
+| `BatchSize__c` | Number(18, 0) | Batch size for batch jobs (1–2000 for a `QueryLocator`) |
+| `Payload__c` | Long Text Area(131072) | Serialized job parameters (typically JSON) |
+| `JobId__c` | Text(18), unique, external Id | `AsyncApexJob` Id |
+| `RequestedTime__c` | Date/Time | When the job was enqueued (`Pending`) |
+| `ProcessedTime__c` | Date/Time | When the job started executing (`Processing`) |
+| `FinishedTime__c` | Date/Time | When the job completed (`Completed`) |
+| `ErrorMessage__c` | Long Text Area(131072) | Error details; each error is appended |
 
 #### Record Types
 
-- `Batchable` - For batch apex jobs
-- `Queueable` - For queueable apex jobs
+| Record Type | Description |
+|---|---|
+| `Batchable` | For Batch Apex jobs |
+| `Queueable` | For Queueable Apex jobs |
 
 ---
 
 ### AsyncJob__e
 
-Platform Event for job lifecycle communication.
+High-volume Platform Event (publish immediately) for job lifecycle communication.
 
 #### Fields
 
-- `Action__c` (Text 255) - Event action: ADD_ERROR, QUEUE_JOB, CHANGE_STATUS
-- `AsyncJobId__c` (Text 18) - Salesforce Async Apex Job ID
-- `JobRequestId__c` (Text 18) - Related AsyncJobRequest__c ID
-- `JobRequestTypeId__c` (Text 18) - Record Type ID of the job request
-- `Payload__c` (Long Text Area 131072) - Event-specific payload (JSON)
+| Field | Type | Description |
+|---|---|---|
+| `Action__c` | Text(255), required | Event action: `ADD_ERROR`, `QUEUE_JOB`, `CHANGE_STATUS` |
+| `AsyncJobId__c` | Text(18) | `AsyncApexJob` Id (used by `ADD_ERROR` and `CHANGE_STATUS`) |
+| `JobRequestId__c` | Text(18) | Related `AsyncJobRequest__c` Id (not set by the framework) |
+| `JobRequestTypeId__c` | Text(18) | Record type Id of the job request (used by `QUEUE_JOB`) |
+| `Payload__c` | Long Text Area(131072) | Event-specific payload: error text or `ChangeStatusPayload` JSON |
 
 #### Event Subscriber Configuration
 
-- **Subscriber Name**: AsyncJobEvent
-- **Platform Event**: AsyncJob__e
-- **Batch Size**: 1
-- **Trigger**: AsyncJobEventTrigger
+| Setting | Value |
+|---|---|
+| Configuration name | `AsyncJobEvent` |
+| Platform Event | `AsyncJob__e` |
+| Batch size | 1 |
+| Trigger | `AsyncJobEventTrigger` |
 
 ---
 
@@ -1161,13 +874,15 @@ public class CustomActionHandler implements IAsyncJobEventHandler {
         System.debug('Custom action triggered: ' + event.Payload__c);
     }
 }
-
-// Register in AsyncJobEventService
-AsyncJobEventService.instance.setEventHandler(
-    AsyncJobEventConstants.Action.CUSTOM_ACTION,
-    new CustomActionHandler()
-);
 ```
+
+To register a handler for a new action:
+
+1. Add the value (for example, `CUSTOM_ACTION`) to `AsyncJobEventConstants.Action`.
+2. Add `AsyncJobEventConstants.Action.CUSTOM_ACTION => new CustomActionHandler()` to the handler map in `AsyncJobEventService`.
+
+> [!NOTE]
+> `AsyncJobEventService.setEventHandler()` is `private` and `@TestVisible`, so it works only in unit tests.
 
 ### Custom Job Executor
 
@@ -1176,25 +891,14 @@ public class CustomJobExecutor implements IAsyncJobExecutor {
     public void executeJob() {
         // Retrieve job from custom source
         CustomJobRequest__c jobRequest = getNextCustomJob();
-        
+
         // Execute custom logic
         processCustomJob(jobRequest);
     }
 }
 ```
 
----
-
-## Version History
-
-### Version 1.0
-
-Initial release with:
-- Batch and Queueable job support
-- Event-driven architecture
-- Automatic load balancing
-- Error handling and logging
-- Flex queue management
+`CustomJobRequest__c`, `getNextCustomJob()`, and `processCustomJob()` are placeholders for your own code. To run the executor, map a record type Id to it in `QueueJobEventHandler`.
 
 ---
 
